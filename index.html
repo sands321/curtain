@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Curtain — Native macOS Privacy Shield for AI Screen Agents</title>
+  <meta name="description" content="Zero Screen Recording permission. Solid framebuffer blackout & click shield for OpenAI Skydive, Claude CUA, OpenClaw, Zoom & OBS. $19 one-time for 3 Macs." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07080A;
+      --bg-panel: #0E1015;
+      --bg-card: #13161D;
+      --line: rgba(248, 250, 252, 0.09);
+      --line-hi: rgba(248, 250, 252, 0.20);
+      --ink: #F8FAFC;
+      --muted: #94A3B8;
+      --shield: #22C55E;
+      --shield-soft: rgba(34, 197, 94, 0.14);
+      --alert: #EF4444;
+      --alert-soft: rgba(239, 68, 68, 0.15);
+      --amber: #F59E0B;
+      --display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+      --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --r: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(ellipse 68% 42% at 50% -10%, rgba(34, 197, 94, 0.10), transparent 65%),
+        linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 56px 56px, 56px 56px;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(16px);
+      background: rgba(7, 8, 10, 0.82);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .logo-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #0F172A;
+      border: 1px solid var(--line-hi);
+      position: relative;
+      overflow: hidden;
+    }
+    .logo-mark::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 42% 0;
+      background: var(--shield);
+      opacity: 0.9;
+    }
+    .nav-links {
+      display: flex;
+      gap: 24px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--ink); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--ink);
+      color: #07080A;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.12), 0 10px 28px rgba(34, 197, 94, 0.16);
+    }
+    .btn-primary:hover { background: #E2E8F0; }
+    .btn-shield {
+      background: var(--shield);
+      color: #052E16;
+    }
+    .btn-shield:hover { background: #4ADE80; }
+    .btn-ghost {
+      background: var(--bg-panel);
+      border-color: var(--line-hi);
+      color: var(--ink);
+    }
+    .btn-ghost:hover { border-color: var(--shield); color: var(--shield); }
+
+    /* Hero */
+    .hero { padding: 72px 0 64px; border-bottom: 1px solid var(--line); }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 44px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(34, 197, 94, 0.34);
+      background: var(--shield-soft);
+      color: #86EFAC;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      margin-bottom: 20px;
+    }
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--shield);
+      box-shadow: 0 0 10px var(--shield);
+    }
+    h1 {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: clamp(38px, 4.9vw, 58px);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+    h1 span { color: var(--shield); }
+    .hero-lead {
+      font-size: 16.5px;
+      color: var(--muted);
+      max-width: 520px;
+      margin-bottom: 28px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .micro-trust {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .micro-trust span::before {
+      content: "✓ ";
+      color: var(--shield);
+    }
+
+    /* Interactive macOS Desktop Shield Simulator */
+    .sim-shell {
+      background: #0B0D12;
+      border: 1px solid var(--line-hi);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    }
+    .sim-menubar {
+      height: 34px;
+      background: #141720;
+      border-bottom: 1px solid var(--line);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .sim-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .sim-status.on { background: var(--shield-soft); color: #86EFAC; }
+    .sim-status.off { background: var(--alert-soft); color: #FCA5A5; }
+    .sim-status.peek { background: rgba(245, 158, 11, 0.18); color: #FCD34D; }
+
+    .sim-desktop {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.08), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(34, 197, 94, 0.06), transparent 50%),
+        #0A0C10;
+      min-height: 280px;
+      position: relative;
+    }
+    .mac-win {
+      background: #141822;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 124px;
+      cursor: pointer;
+    }
+    .mac-win-bar {
+      height: 24px;
+      background: #1B202D;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #CBD5E1;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .dot.r { background: #EF4444; }
+    .dot.y { background: #F59E0B; }
+    .dot.g { background: #22C55E; }
+    .mac-win-body {
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #CBD5E1;
+      line-height: 1.5;
+    }
+    .secret-val { color: #FCA5A5; }
+    .safe-val { color: #93C5FD; }
+
+    /* Solid framebuffer blackout curtain overlay */
+    .curtain-overlay {
+      position: absolute;
+      inset: 0;
+      background: #020304;
+      border: 1px solid rgba(34, 197, 94, 0.55);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      padding: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .sim-desktop.shield-on .mac-win.sensitive .curtain-overlay {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sim-desktop.shield-peek .mac-win.sensitive .curtain-overlay {
+      opacity: 0.12;
+      pointer-events: none;
+    }
+    .curtain-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--shield);
+      padding: 3px 8px;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 4px;
+      background: rgba(34, 197, 94, 0.10);
+    }
+    .curtain-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #64748B;
+    }
+    .curtain-overlay.pulse-block {
+      border-color: var(--alert);
+      box-shadow: inset 0 0 28px rgba(239, 68, 68, 0.35);
+    }
+
+    .sim-controls {
+      padding: 12px 14px;
+      background: #10131A;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sim-btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sim-mini-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line-hi);
+      background: #171B24;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .sim-mini-btn:hover { border-color: var(--shield); }
+    .sim-log {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #86EFAC;
+    }
+
+    /* Sections */
+    section { padding: 68px 0; border-bottom: 1px solid var(--line); }
+    .sec-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--shield);
+      margin-bottom: 10px;
+    }
+    h2 {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: clamp(28px, 3.6vw, 40px);
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+      margin-bottom: 14px;
+    }
+    .sec-sub { color: var(--muted); max-width: 620px; font-size: 15px; margin-bottom: 34px; }
+
+    /* Demo Video Stage */
+    .demo-frame {
+      background: var(--bg-panel);
+      border: 1px solid var(--line-hi);
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .demo-frame video { width: 100%; height: 100%; object-fit: cover; }
+    .demo-placeholder {
+      text-align: center;
+      padding: 32px;
+      max-width: 520px;
+    }
+    .demo-placeholder .code-chip {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--shield);
+      background: var(--shield-soft);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 5px 12px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+    }
+    .demo-placeholder p { color: var(--muted); font-size: 14px; }
+
+    /* 4 Feature Cards */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+    .feat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .feat-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--shield);
+      display: flex;
+      justify-content: space-between;
+    }
+    .feat-card h3 {
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .feat-card p { font-size: 14px; color: var(--muted); }
+    .feat-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px dashed var(--line);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #CBD5E1;
+    }
+
+    /* Zero Screen Recording Architecture Strip */
+    .arch-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--line-hi);
+      border-radius: var(--r);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .arch-code {
+      background: #060709;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #CBD5E1;
+      line-height: 1.65;
+      overflow-x: auto;
+    }
+    .arch-code .kw { color: #86EFAC; }
+    .arch-code .cm { color: #64748B; }
+    .arch-code .bad { color: #FCA5A5; }
+
+    /* Pricing */
+    .price-wrap {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 28px;
+      align-items: start;
+    }
+    .price-card {
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.08) 0%, var(--bg-panel) 45%);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 14px;
+      padding: 32px;
+    }
+    .price-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 14px;
+    }
+    .price-num {
+      font-family: var(--display);
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+    .price-once {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #86EFAC;
+    }
+    .price-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 22px 0 26px;
+      font-size: 14px;
+      color: #E2E8F0;
+    }
+    .price-list li::before {
+      content: "✓ ";
+      color: var(--shield);
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+    .faq-list { display: flex; flex-direction: column; gap: 14px; }
+    .faq-item {
+      background: var(--bg-panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 18px 20px;
+    }
+    .faq-item h4 { font-size: 15px; margin-bottom: 6px; color: var(--ink); }
+    .faq-item p { font-size: 13.5px; color: var(--muted); }
+
+    footer {
+      padding: 36px 0 54px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .hero-grid, .feat-grid, .arch-box, .price-wrap { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a href="#" class="logo">
+        <span class="logo-mark"></span>
+        <span>Curtain</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#demo">30s Demo</a>
+        <a href="#features">How It Protects</a>
+        <a href="#privacy">Zero Screen Recording</a>
+        <a href="#pricing">Pricing ($19)</a>
+      </nav>
+      <a href="#pricing" class="btn btn-primary js-buy-link">Get Curtain — $19</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="pill">
+            <span class="pill-dot"></span>
+            <span>NATIVE SWIFT 6 · ZERO SCREEN RECORDING PERMISSION</span>
+          </div>
+          <h1>Stop AI screen agents from seeing your <span>1Password &amp; .env</span>.</h1>
+          <p class="hero-lead">
+            OpenAI Skydive, Claude CUA, and screen-sharing tools stream your entire Mac display with zero app blackout zones. Curtain floats a solid framebuffer blackout &amp; click-blocking shield over sensitive windows in real time — and auto-stops idle agents before they burn your $500 Pro quota.
+          </p>
+          <div class="cta-row">
+            <a href="#pricing" class="btn btn-shield js-buy-link">Buy Curtain — $19 One-Time</a>
+            <a href="#demo" class="btn btn-ghost">Watch 30s Demo</a>
+          </div>
+          <div class="micro-trust">
+            <span>1.5 MB Native Swift 6 .dmg</span>
+            <span>otool -L: Zero ScreenCaptureKit</span>
+            <span>3 Macs per License</span>
+            <span>Developer ID Signed · No Sub</span>
+          </div>
+        </div>
+
+        <div class="sim-shell" aria-label="Interactive Privacy Curtain Simulator">
+          <div class="sim-menubar">
+            <span>LIVE SIMULATOR · WHAT SKYDIVE SEES</span>
+            <span id="sim-status" class="sim-status on">SHIELD ACTIVE</span>
+          </div>
+          <div id="sim-desktop" class="sim-desktop shield-on">
+            <div class="mac-win sensitive" onclick="simulateClick(this, '1Password Vault')">
+              <div class="mac-win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>1Password</span></div>
+              <div class="mac-win-body">
+                <div>AWS Root MFA</div>
+                <div class="secret-val">sk_live_98fA...x92K</div>
+                <div class="secret-val">Recovery: 8812-4409</div>
+              </div>
+              <div class="curtain-overlay">
+                <span class="curtain-badge">CURTAIN BLACKOUT</span>
+                <span class="curtain-sub">SOLID NSWINDOW · CLICKS BLOCKED</span>
+              </div>
+            </div>
+
+            <div class="mac-win sensitive" onclick="simulateClick(this, 'Terminal (.env)')">
+              <div class="mac-win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>zsh — .env</span></div>
+              <div class="mac-win-body">
+                <div>$ cat .env.prod</div>
+                <div class="secret-val">OPENAI_API_KEY=sk-proj...</div>
+                <div class="secret-val">DB_PASS=Prod#91kL!</div>
+              </div>
+              <div class="curtain-overlay">
+                <span class="curtain-badge">TITLE MATCH: .env</span>
+                <span class="curtain-sub">ZERO PIXELS LEAKED TO CLOUD</span>
+              </div>
+            </div>
+
+            <div class="mac-win">
+              <div class="mac-win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>VS Code — App.swift</span></div>
+              <div class="mac-win-body">
+                <div class="safe-val">// Safe workspace</div>
+                <div>Agent can read &amp; click</div>
+                <div>this window normally.</div>
+              </div>
+            </div>
+
+            <div class="mac-win sensitive" onclick="simulateClick(this, 'Messages / WeChat')">
+              <div class="mac-win-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>Messages</span></div>
+              <div class="mac-win-body">
+                <div>2FA Bank Code:</div>
+                <div class="secret-val">Your code is 492817</div>
+                <div>Private DM thread...</div>
+              </div>
+              <div class="curtain-overlay">
+                <span class="curtain-badge">CURTAIN BLACKOUT</span>
+                <span class="curtain-sub">AUTO-TRACKED VIA AXOBSERVER</span>
+              </div>
+            </div>
+          </div>
+          <div class="sim-controls">
+            <div class="sim-btn-group">
+              <button class="sim-mini-btn" id="btn-toggle-shield" onclick="toggleShield()">Toggle Shield</button>
+              <button class="sim-mini-btn" onclick="triggerPeek()">⌥⌘Space (5s Peek)</button>
+              <button class="sim-mini-btn" onclick="testStrayClick()">Test 300-APM Stray Click</button>
+            </div>
+            <div class="sim-log" id="sim-log">0 pixels read · click any shielded card</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo">
+      <div class="wrap">
+        <div class="sec-kicker">3-STEP INSTANT VERIFICATION</div>
+        <h2>Test Curtain safely in 10 seconds with our built-in .env demo window.</h2>
+        <p class="sec-sub">No blind trust required. Curtain ships with a built-in safe dummy <code>production.env</code> window so you can watch the solid blackout shield lock on, block clicks, and lift for 5s with <code>⌥⌘Space</code> the moment you open it.</p>
+        <div class="demo-frame" id="demo-frame" style="aspect-ratio:auto; padding: 28px;">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; width: 100%;">
+            <div style="background:#0B0D12; border:1px solid var(--line-hi); border-radius:10px; padding:18px;">
+              <div style="font-family:var(--mono); font-size:11px; color:var(--shield); margin-bottom:8px;">STEP 01 · GRANT ACCESSIBILITY ONLY</div>
+              <div style="font-weight:600; margin-bottom:6px;">Zero Screen Recording prompt</div>
+              <p style="font-size:13px; color:var(--muted);">Grant macOS Accessibility once. Curtain never requests Screen Recording and never links ScreenCaptureKit.</p>
+            </div>
+            <div style="background:#0B0D12; border:1px solid var(--line-hi); border-radius:10px; padding:18px;">
+              <div style="font-family:var(--mono); font-size:11px; color:var(--shield); margin-bottom:8px;">STEP 02 · AUTO-SHIELD SENSITIVE APPS</div>
+              <div style="font-weight:600; margin-bottom:6px;">Solid framebuffer blackout</div>
+              <p style="font-size:13px; color:var(--muted);">1Password, Keychain, Messages, WeChat, banking tabs, and <code>.env</code> terminals get masked instantly and physically swallow stray clicks.</p>
+            </div>
+            <div style="background:#0B0D12; border:1px solid var(--line-hi); border-radius:10px; padding:18px;">
+              <div style="font-family:var(--mono); font-size:11px; color:var(--shield); margin-bottom:8px;">STEP 03 · PEEK &amp; IDLE QUOTA GUARD</div>
+              <div style="font-weight:600; margin-bottom:6px;">5s Peek + Idle Esc-Esc</div>
+              <p style="font-size:13px; color:var(--muted);">Press <code>⌥⌘Space</code> to peek for 5 seconds with auto-relock. IdleQuotaGuard warns or fires <code>Esc Esc</code> before idle agents drain your quota.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="sec-kicker">ENGINEERED FOR HIGH-SPEED AI AGENTS</div>
+        <h2>Built for Skydive, Claude CUA, OpenClaw — and everyday Zoom/OBS.</h2>
+        <p class="sec-sub">Not a flaky blur filter. Curtain operates at the native macOS window-server layer so agents neither see sensitive pixels nor accidentally click buttons beneath them.</p>
+        <div class="feat-grid">
+          <div class="feat-card">
+            <div class="feat-tag"><span>01 · FRAMEBUFFER BLACKOUT</span><span>AUTO-TRACKING</span></div>
+            <h3>Solid Shield Over Sensitive Apps &amp; Titles</h3>
+            <p>Match by App Bundle ID (1Password, Messages, WeChat, Slack, Keychain) or window title regex (`.env`, `Secret`, `Bank`, `Stripe`). Tracks live move/resize via `AXObserver` + `NSWorkspace`.</p>
+            <div class="feat-foot">Zero cloud calls · 100% on-device Swift 6</div>
+          </div>
+          <div class="feat-card">
+            <div class="feat-tag"><span>02 · PHYSICAL CLICK GUARD</span><span>300-APM SAFE</span></div>
+            <h3>Blocks Stray Agent Clicks Before Disaster</h3>
+            <p>A real floating `NSWindow` intercepts cursor events directly. Even if an autonomous agent fires 300-APM clicks toward a password vault or transfer button, clicks die harmlessly on the curtain.</p>
+            <div class="feat-foot">No private CGS hacks · Safe across macOS updates</div>
+          </div>
+          <div class="feat-card">
+            <div class="feat-tag"><span>03 · HUMAN OVERRIDE</span><span>HOTKEY: ⌥⌘Space</span></div>
+            <h3>5-Second Instant Peek, Auto-Reseals</h3>
+            <p>Need to glance at a 2FA code or secret yourself? Tap `⌥⌘Space` to briefly lift the curtain for 5 seconds — it automatically snaps shut again so you never forget to re-enable privacy.</p>
+            <div class="feat-foot">Auto-Hide option also minimizes matching windows</div>
+          </div>
+          <div class="feat-card">
+            <div class="feat-tag"><span>04 · IDLE QUOTA GUARD</span><span>SAVES $500/MO PRO</span></div>
+            <h3>Double-Esc Idle Guard Saves CUA Hours</h3>
+            <p>Fastest-tier agent runs burn through weekly caps fast (as little as 2.7h/week). `IdleQuotaGuard` spots idle screen-agent sessions and warns or dispatches `Esc Esc` so forgotten loops stop burning your quota.</p>
+            <div class="feat-foot">Configurable idle threshold · Menu-bar status badge</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="wrap">
+        <div class="arch-box">
+          <div>
+            <div class="sec-kicker">VERIFIABLE SECURITY ARCHITECTURE</div>
+            <h2>Zero Screen Recording Permission. By Design.</h2>
+            <p style="color: var(--muted); font-size: 14.5px; margin-bottom: 16px;">
+              Asking you for Screen Recording access just to protect your privacy defeats the entire point. Curtain never reads your framebuffer, never captures screenshots, and never phones home after one-time license activation.
+            </p>
+            <p style="color: var(--muted); font-size: 14px;">
+              You can verify this yourself in `System Settings → Privacy &amp; Security → Screen &amp; System Audio Recording`: Curtain will never ask to be listed there.
+            </p>
+          </div>
+          <div class="arch-code">
+            <div class="cm">// Curtain macOS Permission &amp; Binary Audit (1.5 MB .dmg)</div>
+            <div><span class="bad">✗ ScreenCaptureKit</span>      → ABSENT IN `otool -L` (0 pixels read)</div>
+            <div><span class="bad">✗ Screen Recording</span>      → NOT REQUESTED</div>
+            <div><span class="bad">✗ Telemetry / Analytics</span> → ZERO NETWORK CALLS AT RUNTIME</div>
+            <div style="margin-top: 10px;"><span class="kw">✓ Accessibility (AX)</span>    → Window title + CGRect geometry only</div>
+            <div><span class="kw">✓ NSWorkspace</span>           → Active app switch events</div>
+            <div><span class="kw">✓ Hardened Runtime</span>      → Developer ID signed + solid NSWindow shield</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="wrap">
+        <div class="sec-kicker">SIMPLE ANTI-SUBSCRIPTION PRICING</div>
+        <h2>Pay once. Protect every screen session forever.</h2>
+        <p class="sec-sub">Distributed directly as an Apple Developer ID signed &amp; notarized `.dmg` (not sandbox-crippled by the Mac App Store). Instant download + license key via Creem.</p>
+        <div class="price-wrap">
+          <div class="price-card">
+            <div class="price-head">
+              <div>
+                <div style="font-family: var(--mono); font-size: 12px; color: var(--muted);">EARLY LAUNCH LICENSE</div>
+                <div class="price-num">$19</div>
+              </div>
+              <div class="price-once">ONE-TIME · NO SUB</div>
+            </div>
+            <ul class="price-list">
+              <li>Up to 3 Macs per license key (transferable anytime)</li>
+              <li>Signed &amp; Apple Notarized native Swift 6 `.dmg`</li>
+              <li>Zero Screen Recording permission — 100% local runtime</li>
+              <li>App + window title blackout rules &amp; click interception</li>
+              <li>`⌥⌘Space` 5-second peek + `IdleQuotaGuard` (`Esc Esc`)</li>
+              <li>All v1.x updates included · Works with Skydive, Claude CUA, OpenClaw, Zoom &amp; OBS</li>
+            </ul>
+            <a href="#" class="btn btn-shield js-buy-link" style="width: 100%; padding: 14px 20px; font-size: 15px;">Buy Curtain Now — $19</a>
+            <div style="text-align: center; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 12px;">
+              Instant .dmg download &amp; license key delivered via Creem Merchant of Record
+            </div>
+          </div>
+
+          <div class="faq-list">
+            <div class="faq-item">
+              <h4>Why isn't Curtain on the Mac App Store?</h4>
+              <p>Mac App Store sandboxing strictly forbids `AXUIElement` / `AXObserver` cross-app window tracking. Direct distribution via Apple Developer ID + Apple Notarization gives you native system-level protection with clean Gatekeeper verification.</p>
+            </div>
+            <div class="faq-item">
+              <h4>Does it really not need Screen Recording permission?</h4>
+              <p>Correct. Curtain only queries window frames (`CGRect`) and titles via macOS Accessibility + `NSWorkspace`, then places a solid opaque `NSWindow` directly on top. Because it sits above the target window in the compositor, capture streams see pure black while Curtain itself never touches pixels.</p>
+            </div>
+            <div class="faq-item">
+              <h4>What if OpenAI adds native blackout zones later?</h4>
+              <p>Curtain is built as a lightweight $19 one-time utility — not a $15/mo subscription. Even if one vendor adds partial rules later, Curtain stays unified across Claude CUA, OpenClaw, Zoom, Loom, Discord, and OBS on all 3 of your Macs.</p>
+            </div>
+            <div class="faq-item">
+              <h4>Does it work offline?</h4>
+              <p>Yes. After one-time license key activation, Curtain caches your license locally and runs 100% offline with zero background telemetry.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="policies" style="padding: 44px 0;">
+      <div class="wrap">
+        <div class="sec-kicker">CLYDE LABS · POLICIES &amp; SUPPORT</div>
+        <div class="feat-grid" style="grid-template-columns: repeat(3, 1fr);">
+          <div class="feat-card">
+            <div class="feat-tag"><span>REFUND POLICY</span><span>14 DAYS</span></div>
+            <h3>14-Day Money-Back Guarantee</h3>
+            <p>If Curtain does not work properly on your Mac (macOS 14+ Sonoma, Sequoia, or Tahoe) or does not fit your workflow, email us within 14 days of purchase with your Creem order ID for a full refund — no hoops.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-tag"><span>PRIVACY POLICY</span><span>ZERO TELEMETRY</span></div>
+            <h3>100% Local Processing</h3>
+            <p>Curtain never collects screenshots, window titles, analytics, or keystrokes. Rules stay locally in your Application Support folder. Network access is used solely once to activate your license key via Creem.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-tag"><span>SUPPORT &amp; TOOLS</span><span>CLYDE LABS</span></div>
+            <h3>Direct Indie Support</h3>
+            <p>Built and maintained by Clyde Labs. Questions, license transfers, or refund requests: <a href="mailto:chengcheu321@gmail.com" style="color:var(--shield); text-decoration:underline;">chengcheu321@gmail.com</a> or <a href="https://x.com/sands321_" target="_blank" rel="noopener" style="color:var(--ink); text-decoration:underline;">@sands321_</a>. Also see our <a href="https://apify.com/clydezhu/ad-video-storyboard-mcp" target="_blank" rel="noopener" style="color:var(--ink); text-decoration:underline;">Video Storyboard MCP</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div>© 2026 CLYDE LABS · CURTAIN FOR MACOS · NATIVE SWIFT 6 · DEVELOPER ID SIGNED</div>
+    <div><a href="#policies" style="color: var(--muted);">Refund &amp; Privacy Policy</a> · <a href="mailto:chengcheu321@gmail.com" style="color: var(--ink);">Support</a> · <a href="https://x.com/sands321_" target="_blank" rel="noopener" style="color: var(--ink);">@sands321_</a></div>
+  </footer>
+
+  <script>
+    const CURTAIN_CONFIG = {
+      CREEM_CHECKOUT_URL: "",
+      DEMO_VIDEO_URL: "",
+    };
+
+    document.querySelectorAll(".js-buy-link").forEach((el) => {
+      if (CURTAIN_CONFIG.CREEM_CHECKOUT_URL) {
+        el.href = CURTAIN_CONFIG.CREEM_CHECKOUT_URL;
+        el.target = "_blank";
+        el.rel = "noopener";
+      } else {
+        el.addEventListener("click", (e) => {
+          if (el.getAttribute("href") === "#") {
+            e.preventDefault();
+            window.location.href = "mailto:chengcheu321@gmail.com?subject=Curtain%20for%20macOS%20Early%20Access";
+          }
+        });
+      }
+    });
+
+    // Optional live demo video mount
+    if (CURTAIN_CONFIG.DEMO_VIDEO_URL) {
+      const frame = document.getElementById("demo-frame");
+      frame.innerHTML = `<video src="${CURTAIN_CONFIG.DEMO_VIDEO_URL}" controls autoplay muted loop playsinline></video>`;
+    }
+
+    // Interactive Desktop Shield Simulator
+    let shieldOn = true;
+    let peekTimer = null;
+    let blockedCount = 0;
+
+    function renderShieldState(mode) {
+      const desktop = document.getElementById("sim-desktop");
+      const badge = document.getElementById("sim-status");
+      desktop.classList.remove("shield-on", "shield-peek");
+      badge.classList.remove("on", "off", "peek");
+      if (mode === "on") {
+        desktop.classList.add("shield-on");
+        badge.classList.add("on");
+        badge.textContent = "SHIELD ACTIVE";
+      } else if (mode === "peek") {
+        desktop.classList.add("shield-peek");
+        badge.classList.add("peek");
+        badge.textContent = "PEEKING (AUTO-RESEAL)";
+      } else {
+        badge.classList.add("off");
+        badge.textContent = "EXPOSED TO CLOUD";
+      }
+    }
+
+    function toggleShield() {
+      if (peekTimer) { clearInterval(peekTimer); peekTimer = null; }
+      shieldOn = !shieldOn;
+      renderShieldState(shieldOn ? "on" : "off");
+      document.getElementById("sim-log").textContent = shieldOn
+        ? "Shield ON · 3 sensitive windows blacked out"
+        : "WARNING: 1Password, .env & 2FA SMS visible in capture stream";
+    }
+
+    function triggerPeek() {
+      if (peekTimer) clearInterval(peekTimer);
+      shieldOn = true;
+      let left = 5;
+      renderShieldState("peek");
+      const log = document.getElementById("sim-log");
+      log.textContent = `⌥⌘Space Peek active · auto-resealing in ${left}s...`;
+      peekTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(peekTimer);
+          peekTimer = null;
+          renderShieldState("on");
+          log.textContent = "Curtain auto-resealed · 0 pixels leaked";
+        } else {
+          log.textContent = `⌥⌘Space Peek active · auto-resealing in ${left}s...`;
+        }
+      }, 1000);
+    }
+
+    function simulateClick(winEl, label) {
+      const log = document.getElementById("sim-log");
+      if (shieldOn && !peekTimer) {
+        blockedCount += 1;
+        const overlay = winEl.querySelector(".curtain-overlay");
+        if (overlay) {
+          overlay.classList.add("pulse-block");
+          setTimeout(() => overlay.classList.remove("pulse-block"), 450);
+        }
+        log.textContent = `BLOCKED stray click #${blockedCount} on ${label}`;
+      } else {
+        log.textContent = `EXPOSED CLICK hit ${label} (shield was off/peeking!)`;
+      }
+    }
+
+    function testStrayClick() {
+      const target = document.querySelector(".mac-win.sensitive");
+      if (target) simulateClick(target, "1Password Vault");
+    }
+  </script>
+</body>
+</html>
